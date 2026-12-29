@@ -1,10 +1,15 @@
-# pipeline.py
+# Herucchi Pipeline
 
-A local evidence pipeline for work written with Claude Code and supervised by an operator:
+[English](README.md) · [日本語](README.ja.md)
 
-Claude writes → unit tests → Lean 4 → independent Antigravity review → Compass → **human decision**
+Collect Python test results, Lean 4 checks and an independent review for **one Git commit**. The final decision stays with you.
 
-The pipeline records evidence. It never approves, pushes, publishes or calls a model. Permission is always `unknown`, and no command exits 0.
+`verify` → save the digest → independent review → `finalize` → **human decision**
+
+> [!IMPORTANT]
+> Use only trusted repositories. This is not a sandbox. The CLI never calls a model, approves a change, pushes or publishes. **Exit 1 can mean the checks passed** — read `status` and `action`.
+
+[Setup](#requirements) · [Workflow](#workflow) · [Results](#results) · [Review of two fixes](REVIEW.md)
 
 ## Requirements
 
@@ -14,6 +19,14 @@ The pipeline records evidence. It never approves, pushes, publishes or calls a m
   - `LEAN`: the Lean 4 executable (only `verify` needs it)
   - `COMPASS`: the pstack Compass directory, whose three pinned files must match the SHA256 values in `pipeline.py`
 - A target git repository that you trust, with `test_unit.py` and `Proof.lean` in its root and nothing uncommitted, untracked or ignored in the tree
+
+Set the paths in the shell where you run the CLI. The output directory must support hard links.
+
+```sh
+export NODE=/abs/node
+export LEAN=/abs/lean
+export COMPASS=/abs/compass
+```
 
 ## Workflow
 
@@ -70,9 +83,11 @@ All eight keys are required and no others are allowed. `status` is `pass` or `fa
 
 ### 5. Finalize
 
+Set `EVIDENCE_SHA256` to the original digest from step 2. Use the same output directory.
+
 ```sh
 python3 pipeline.py finalize --repo /abs/repo --out /abs/new-output-dir \
-  --receipt /abs/receipt.json --digest <evidence_sha256>
+  --receipt /abs/receipt.json --digest "$EVIDENCE_SHA256"
 ```
 
 This runs Compass again with the review included and writes `decision.json`. It doesn't rerun the tests or Lean, and it leaves `evidence.json` unchanged. The repository must still be clean and at the verified revision. Each run can be finalized once.
@@ -115,7 +130,7 @@ The pipeline spends no model tokens. Set and track budgets for Claude and Antigr
 - **A Lean exit code of 0 is limited evidence.** Warnings are treated as errors, so an ordinary `sorry` fails, but a file can change that option. The axioms and the meaning of the theorem need the independent review.
 - **Logs are discarded.** To diagnose a failure, run the tests or Lean yourself.
 
-## Test
+## Test the pipeline itself
 
 ```sh
 NODE=/abs/node LEAN=/abs/lean COMPASS=/abs/compass python3 -m unittest -v test_pipeline
